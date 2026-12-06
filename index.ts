@@ -61,7 +61,17 @@ app.get("/api/v2/:key", corsGet, async (req, res) => {
     await file.getMetadata();
     res.status(200);
     res.setHeader("content-type", "application/octet-stream");
-    file.createReadStream().pipe(res);
+    const stream = file.createReadStream();
+    stream.on("error", (error) => {
+      // Without a listener an unhandled "error" event crashes the process.
+      console.error(error);
+      if (res.headersSent) {
+        res.destroy();
+      } else {
+        res.status(500).json({ message: "Could not read the file." });
+      }
+    });
+    stream.pipe(res);
   } catch (error) {
     console.error(error);
     res.status(404).json({ message: "Could not find the file." });
